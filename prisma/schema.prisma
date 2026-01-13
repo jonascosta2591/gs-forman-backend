@@ -1,0 +1,179 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Admin {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("admins")
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  description String?
+  type        String    @default("clothing") // "clothing", "shoes", "accessories"
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  products    Product[]
+
+  @@map("categories")
+}
+
+model Product {
+  id          String           @id @default(cuid())
+  name        String
+  description String?
+  basePrice   Decimal          @db.Decimal(10, 2)
+  stock       Int              @default(0)
+  categoryId  String
+  category    Category         @relation(fields: [categoryId], references: [id])
+  variants    ProductVariant[]
+  reviews     Review[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@map("products")
+}
+
+model ProductVariant {
+  id        String        @id @default(cuid())
+  productId String
+  product   Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  color     String
+  imageUrl  String
+  stock     Int           @default(0)
+  sizes     VariantSize[]
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+
+  @@unique([productId, color])
+  @@map("product_variants")
+}
+
+model VariantSize {
+  id        String         @id @default(cuid())
+  variantId String
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  size      String         // "P", "M", "G", "GG" para roupas ou "37", "38", "39" para calçados
+  stock     Int            @default(0)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@unique([variantId, size])
+  @@map("variant_sizes")
+}
+model Order {
+  id          String      @id @default(cuid())
+  orderNumber String      @unique // Número sequencial do pedido
+  status      String      @default("pending") // "pending", "confirmed", "paid", "shipped", "delivered", "cancelled"
+  
+  // Dados do cliente
+  customerName    String
+  customerEmail   String?
+  customerPhone   String
+  
+  // Endereço de entrega
+  address         String
+  addressNumber   String
+  complement      String?
+  neighborhood    String
+  city            String
+  state           String
+  zipCode         String
+  
+  // Valores
+  subtotal        Decimal @db.Decimal(10, 2)
+  shippingCost    Decimal @db.Decimal(10, 2) @default(14.00)
+  discount        Decimal @db.Decimal(10, 2) @default(0.00)
+  total           Decimal @db.Decimal(10, 2)
+  
+  // Itens do pedido
+  items           OrderItem[]
+  
+  // Avaliações
+  reviews         Review[]
+  
+  // Timestamps
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("orders")
+}
+
+model OrderItem {
+  id          String @id @default(cuid())
+  orderId     String
+  order       Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  
+  // Dados do produto no momento da compra
+  productId   String
+  productName String
+  
+  // Dados da variante
+  variantId   String
+  variantColor String
+  variantImage String
+  
+  // Dados do tamanho
+  sizeId      String
+  sizeName    String
+  
+  // Quantidade e preços
+  quantity    Int
+  unitPrice   Decimal @db.Decimal(10, 2)
+  totalPrice  Decimal @db.Decimal(10, 2)
+  
+  createdAt   DateTime @default(now())
+
+  @@map("order_items")
+}
+model Settings {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("settings")
+}
+
+model Review {
+  id          String   @id @default(cuid())
+  orderId     String
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  
+  // Dados do cliente
+  customerName  String
+  customerEmail String?
+  
+  // Avaliação
+  rating        Int      // 1-5 estrelas
+  comment       String?
+  
+  // Status de moderação
+  status        String   @default("pending") // "pending", "approved", "rejected"
+  
+  // Timestamps
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([orderId, productId])
+  @@map("reviews")
+}
